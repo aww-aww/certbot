@@ -40,6 +40,7 @@ from certbot import errors
 from certbot import util
 from certbot._internal import constants
 from certbot._internal.display import util as display_util
+from certbot.compat import filesystem
 from certbot.compat import os
 
 # Logging format
@@ -162,7 +163,7 @@ def setup_log_file_handler(config: configuration.NamespaceConfig, logfile: str,
     util.set_up_core_dir(config.logs_dir, 0o700, config.strict_permissions)
     log_file_path = os.path.join(config.logs_dir, logfile)
     try:
-        handler = logging.handlers.RotatingFileHandler(
+        handler = SafeRotatingFileHandler(
             log_file_path, maxBytes=2 ** 20,
             backupCount=config.max_log_backups)
     except OSError as error:
@@ -175,6 +176,21 @@ def setup_log_file_handler(config: configuration.NamespaceConfig, logfile: str,
     handler_formatter = logging.Formatter(fmt=fmt)
     handler.setFormatter(handler_formatter)
     return handler, log_file_path
+
+
+class SafeRotatingFileHandler(logging.handlers.RotatingFileHandler):
+    """
+    A RotatingFileHandler that ensures the log file has 600 permissions.
+    """
+    def _open(self) -> IO:
+        stream = super()._open()
+        # Ensure the file has 600 permissions
+        try:
+            filesystem.chmod(self.baseFilename, 0o600)
+        except Exception:
+            # If changing permissions fails, we propagate the error
+            raise
+        return stream
 
 
 class ColoredStreamHandler(logging.StreamHandler):
