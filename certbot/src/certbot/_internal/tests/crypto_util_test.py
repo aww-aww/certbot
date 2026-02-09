@@ -456,12 +456,43 @@ class NotAfterTest(unittest.TestCase):
                          '2014-12-18T22:34:45+00:00'
 
 
-class Sha256sumTest(unittest.TestCase):
+class Sha256sumTest(test_util.TempDirTestCase):
     """Tests for certbot.crypto_util.notAfter"""
     def test_sha256sum(self):
         from certbot.crypto_util import sha256sum
         assert sha256sum(CERT_PATH) == \
             '914ffed8daf9e2c99d90ac95c77d54f32cbd556672facac380f0c063498df84e'
+
+    def test_sha256sum_large_file(self):
+        from certbot.crypto_util import sha256sum
+        import hashlib
+        # Create a file larger than 4096 bytes (default chunk size)
+        # 5000 bytes
+        content = "a" * 5000
+        path = os.path.join(self.tempdir, "large_file")
+        with open(path, "w") as f:
+            f.write(content)
+
+        # Calculate expected hash
+        expected = hashlib.sha256(content.encode('utf-8')).hexdigest()
+        assert sha256sum(path) == expected
+
+    def test_sha256sum_unicode_newlines(self):
+        from certbot.crypto_util import sha256sum
+        import hashlib
+        # Test with unicode and newlines
+        content = "foo\nbar\r\nbaz\u2603"
+        path = os.path.join(self.tempdir, "unicode_file")
+        with open(path, "w") as f:
+            f.write(content)
+
+        # sha256sum normalizes newlines on read.
+        # We verify it matches what we get if we read the file using 'r' ourselves.
+        with open(path, 'r') as f:
+             read_content = f.read()
+
+        expected = hashlib.sha256(read_content.encode('utf-8')).hexdigest()
+        assert sha256sum(path) == expected
 
 
 class CertAndChainFromFullchainTest(unittest.TestCase):
