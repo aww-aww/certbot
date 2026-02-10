@@ -41,6 +41,28 @@ class NamespaceFunctionsTest(unittest.TestCase):
         from certbot.plugins.common import dest_namespace
         assert "foo_bar_" == dest_namespace("foo-bar")
 
+    def test_private_ips_regex(self):
+        from certbot.plugins import common
+        # 127.0.0.2 should be private (Loopback)
+        assert common.private_ips_regex.match("127.0.0.2")
+        # 169.254.1.1 should be private (Link-local)
+        assert common.private_ips_regex.match("169.254.1.1")
+        # IPv6 Loopback
+        assert common.private_ips_regex.match("::1")
+        assert common.private_ips_regex.match("[::1]")
+        # IPv6 Unique Local
+        assert common.private_ips_regex.match("fd00::1")
+        assert common.private_ips_regex.match("[fd00::1]")
+        # IPv6 Link Local
+        assert common.private_ips_regex.match("fe80::1")
+        assert common.private_ips_regex.match("[fe80::1]")
+
+        # Public IPs
+        assert not common.private_ips_regex.match("8.8.8.8")
+        assert not common.private_ips_regex.match("1.1.1.1")
+        assert not common.private_ips_regex.match("2001:4860:4860::8888")
+        assert not common.private_ips_regex.match("[2001:4860:4860::8888]")
+
 
 class PluginTest(unittest.TestCase):
     """Test for certbot.plugins.common.Plugin."""
