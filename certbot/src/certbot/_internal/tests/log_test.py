@@ -143,7 +143,7 @@ class SetupLogFileHandlerTest(test_util.ConfigTestCase):
         super().setUp()
         self.config.max_log_backups = 42
 
-    @mock.patch('certbot._internal.main.logging.handlers.RotatingFileHandler')
+    @mock.patch('certbot._internal.log.SafeRotatingFileHandler')
     def test_failure(self, mock_handler):
         mock_handler.side_effect = IOError
 
@@ -175,7 +175,7 @@ class SetupLogFileHandlerTest(test_util.ConfigTestCase):
         backup_path = os.path.join(self.config.logs_dir, log_file + '.1')
         assert os.path.exists(backup_path) == should_rollover
 
-    @mock.patch('certbot._internal.log.logging.handlers.RotatingFileHandler')
+    @mock.patch('certbot._internal.log.SafeRotatingFileHandler')
     def test_max_log_backups_used(self, mock_handler):
         self._call(self.config, 'test.log', '%(message)s')
         backup_count = mock_handler.call_args[1]['backupCount']
