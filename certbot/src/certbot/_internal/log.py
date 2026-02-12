@@ -40,6 +40,7 @@ from certbot import errors
 from certbot import util
 from certbot._internal import constants
 from certbot._internal.display import util as display_util
+from certbot.compat import filesystem
 from certbot.compat import os
 
 # Logging format
@@ -162,7 +163,7 @@ def setup_log_file_handler(config: configuration.NamespaceConfig, logfile: str,
     util.set_up_core_dir(config.logs_dir, 0o700, config.strict_permissions)
     log_file_path = os.path.join(config.logs_dir, logfile)
     try:
-        handler = logging.handlers.RotatingFileHandler(
+        handler = SafeRotatingFileHandler(
             log_file_path, maxBytes=2 ** 20,
             backupCount=config.max_log_backups)
     except OSError as error:
@@ -175,6 +176,34 @@ def setup_log_file_handler(config: configuration.NamespaceConfig, logfile: str,
     handler_formatter = logging.Formatter(fmt=fmt)
     handler.setFormatter(handler_formatter)
     return handler, log_file_path
+
+
+class SafeRotatingFileHandler(logging.handlers.RotatingFileHandler):
+    """
+    A RotatingFileHandler that creates files with 0o600 permissions.
+    """
+    def __init__(self, filename: str, mode: str = 'a', maxBytes: int = 0,
+                 backupCount: int = 0, encoding: Optional[str] = None,
+                 delay: bool = False) -> None:
+        """
+        Open the specified file and use it as the stream for logging.
+        """
+        super().__init__(filename, mode, maxBytes, backupCount, encoding, delay)
+        self._protect_file(self.baseFilename)
+
+    def doRollover(self) -> None:
+        """
+        Do a rollover, as described in __init__().
+        """
+        super().doRollover()
+        self._protect_file(self.baseFilename)
+
+    def _protect_file(self, path: str) -> None:
+        """
+        Ensure the file at path has 0o600 permissions.
+        """
+        if os.path.exists(path) and not filesystem.check_mode(path, 0o600):
+            filesystem.chmod(path, 0o600)
 
 
 class ColoredStreamHandler(logging.StreamHandler):
