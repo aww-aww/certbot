@@ -1,4 +1,5 @@
 """Tests for certbot.crypto_util."""
+import hashlib
 import logging
 import re
 import sys
@@ -456,12 +457,28 @@ class NotAfterTest(unittest.TestCase):
                          '2014-12-18T22:34:45+00:00'
 
 
-class Sha256sumTest(unittest.TestCase):
+class Sha256sumTest(test_util.TempDirTestCase):
     """Tests for certbot.crypto_util.notAfter"""
     def test_sha256sum(self):
         from certbot.crypto_util import sha256sum
         assert sha256sum(CERT_PATH) == \
             '914ffed8daf9e2c99d90ac95c77d54f32cbd556672facac380f0c063498df84e'
+
+    def test_sha256sum_chunking(self):
+        from certbot.crypto_util import sha256sum
+        # Create a file larger than the chunk size (4096)
+        content = "a" * 5000 + "\r\n" + "b" * 100
+        test_file = os.path.join(self.tempdir, "test_file.txt")
+        # Write using binary mode to control line endings exactly
+        with open(test_file, "wb") as f:
+            f.write(content.encode("utf-8"))
+
+        # Expected hash should be calculated on "normalized" content (universal newlines)
+        # Python's 'r' mode translates \r\n to \n.
+        normalized_content = content.replace("\r\n", "\n")
+        expected_hash = hashlib.sha256(normalized_content.encode("utf-8")).hexdigest()
+
+        assert sha256sum(test_file) == expected_hash
 
 
 class CertAndChainFromFullchainTest(unittest.TestCase):
