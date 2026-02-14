@@ -143,7 +143,7 @@ class SetupLogFileHandlerTest(test_util.ConfigTestCase):
         super().setUp()
         self.config.max_log_backups = 42
 
-    @mock.patch('certbot._internal.main.logging.handlers.RotatingFileHandler')
+    @mock.patch('certbot._internal.log.SafeRotatingFileHandler')
     def test_failure(self, mock_handler):
         mock_handler.side_effect = IOError
 
@@ -175,7 +175,7 @@ class SetupLogFileHandlerTest(test_util.ConfigTestCase):
         backup_path = os.path.join(self.config.logs_dir, log_file + '.1')
         assert os.path.exists(backup_path) == should_rollover
 
-    @mock.patch('certbot._internal.log.logging.handlers.RotatingFileHandler')
+    @mock.patch('certbot._internal.log.SafeRotatingFileHandler')
     def test_max_log_backups_used(self, mock_handler):
         self._call(self.config, 'test.log', '%(message)s')
         backup_count = mock_handler.call_args[1]['backupCount']
@@ -436,3 +436,31 @@ class ExitWithAdviceTest(test_util.TempDirTestCase):
 
 if __name__ == "__main__":
     sys.exit(pytest.main(sys.argv[1:] + [__file__]))  # pragma: no cover
+
+class SafeRotatingFileHandlerTest(test_util.TempDirTestCase):
+    """Tests for certbot._internal.log.SafeRotatingFileHandler."""
+
+    def test_permissions(self):
+        from certbot._internal.log import SafeRotatingFileHandler
+        log_file = os.path.join(self.tempdir, 'test.log')
+        handler = SafeRotatingFileHandler(log_file)
+        handler.close()
+
+        assert filesystem.check_permissions(log_file, 0o600)
+
+    def test_permissions_after_rotation(self):
+        from certbot._internal.log import SafeRotatingFileHandler
+        log_file = os.path.join(self.tempdir, 'test.log')
+        # maxBytes=10 to force rotation
+        handler = SafeRotatingFileHandler(log_file, maxBytes=10, backupCount=1)
+
+        # Write enough to rotate
+        # We need a formatter because emit uses it
+        handler.setFormatter(logging.Formatter('%(message)s'))
+
+        handler.emit(logging.LogRecord('name', logging.DEBUG, 'pathname', 1, '1234567890', (), None))
+        handler.emit(logging.LogRecord('name', logging.DEBUG, 'pathname', 1, 'after rotation', (), None))
+        handler.close()
+
+        assert filesystem.check_permissions(log_file, 0o600)
+        assert filesystem.check_permissions(log_file + '.1', 0o600)
