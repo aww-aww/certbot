@@ -40,6 +40,7 @@ from certbot import errors
 from certbot import util
 from certbot._internal import constants
 from certbot._internal.display import util as display_util
+from certbot.compat import filesystem
 from certbot.compat import os
 
 # Logging format
@@ -145,6 +146,19 @@ def post_arg_parse_setup(config: configuration.NamespaceConfig) -> None:
         debug=config.debug, quiet=config.quiet, log_path=file_path)
 
 
+class SafeRotatingFileHandler(logging.handlers.RotatingFileHandler):
+    """
+    A RotatingFileHandler that creates files with 0o600 permissions.
+    """
+    def _open(self) -> IO:
+        """
+        Open the current base file with the (original) mode and encoding.
+        Return the resulting stream.
+        """
+        with filesystem.temp_umask(0o077):
+            return super()._open()
+
+
 def setup_log_file_handler(config: configuration.NamespaceConfig, logfile: str,
                            fmt: str) -> tuple[logging.Handler, str]:
     """Setup file debug logging.
@@ -162,7 +176,7 @@ def setup_log_file_handler(config: configuration.NamespaceConfig, logfile: str,
     util.set_up_core_dir(config.logs_dir, 0o700, config.strict_permissions)
     log_file_path = os.path.join(config.logs_dir, logfile)
     try:
-        handler = logging.handlers.RotatingFileHandler(
+        handler = SafeRotatingFileHandler(
             log_file_path, maxBytes=2 ** 20,
             backupCount=config.max_log_backups)
     except OSError as error:
