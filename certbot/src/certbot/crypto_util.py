@@ -554,7 +554,11 @@ def sha256sum(filename: str) -> str:
     """
     sha256 = hashlib.sha256()
     with open(filename, 'r') as file_d:
-        sha256.update(file_d.read().encode('UTF-8'))
+        while True:
+            chunk = file_d.read(4096)
+            if not chunk:
+                break
+            sha256.update(chunk.encode('UTF-8'))
     return sha256.hexdigest()
 
 # Finds one CERTIFICATE stricttextualmsg according to rfc7468#section-3.

@@ -463,6 +463,23 @@ class Sha256sumTest(unittest.TestCase):
         assert sha256sum(CERT_PATH) == \
             '914ffed8daf9e2c99d90ac95c77d54f32cbd556672facac380f0c063498df84e'
 
+    def test_sha256sum_large_file(self):
+        from certbot.crypto_util import sha256sum
+        import hashlib
+        import tempfile
+        import os
+
+        # larger than 4096 bytes chunk size
+        content = 'a' * 10000 + '\n' + 'b' * 10000
+
+        with tempfile.TemporaryDirectory() as tempdir:
+            path = os.path.join(tempdir, 'testfile')
+            with open(path, 'w') as f:
+                f.write(content)
+
+            expected_hash = hashlib.sha256(content.encode('utf-8')).hexdigest()
+            assert sha256sum(path) == expected_hash
+
 
 class CertAndChainFromFullchainTest(unittest.TestCase):
     """Tests for certbot.crypto_util.cert_and_chain_from_fullchain"""
