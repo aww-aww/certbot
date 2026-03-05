@@ -436,6 +436,46 @@ class EnforceLeValidity(unittest.TestCase):
     def test_valid_input_with_scheme_name(self):
         assert self._call(u"http.example.com") == u"http.example.com"
 
+class GetFilteredNamesTest(unittest.TestCase):
+    """Tests for certbot.util.get_filtered_names."""
+
+    def _call(self, all_names):
+        from certbot.util import get_filtered_names
+        return get_filtered_names(all_names)
+
+    def test_all_valid(self):
+        names = {"example.com", "www.example.com", "example.org"}
+        assert self._call(names) == names
+
+    def test_some_invalid(self):
+        names = {"example.com", "invalid..com", "http://example.com"}
+        assert self._call(names) == {"example.com"}
+
+    def test_none_valid(self):
+        names = {"invalid..com", "http://example.org"}
+        assert self._call(names) == set()
+
+    def test_empty(self):
+        assert self._call(set()) == set()
+
+    def test_transformation(self):
+        names = {"EXAMPLE.COM", "example.org."}
+        assert self._call(names) == {"example.com", "example.org"}
+
+    @mock.patch("certbot.util.enforce_le_validity")
+    def test_mocked_enforce(self, mock_enforce):
+        mock_enforce.side_effect = [
+            "valid.com",
+            errors.ConfigurationError("invalid"),
+            "another.com"
+        ]
+        names = {"a", "b", "c"}
+        # Note: set order is not guaranteed, but get_filtered_names iterates over it.
+        # Since we use side_effect with 3 values for 3 inputs, it should work
+        # regardless of order if we just check the final set.
+        result = self._call(names)
+        assert result == {"valid.com", "another.com"}
+        assert mock_enforce.call_count == 3
 
 class EnforceDomainSanityTest(unittest.TestCase):
     """Test enforce_domain_sanity."""
